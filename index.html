@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tree Canopy and Inequality Map</title>
+<meta name="claude:search" content="An interactive map comparing tree canopy, income, heat risk, poverty and property values across Nassau County villages. Switch metrics, filter, search, extrude in 3D and compare two communities side by side.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
+<style>
+:root{--bg:#f6f7f4;--panel:#fff;--line:#dde3dc;--ink:#16251b;--mute:#57675c;--acc:#1f6b3f;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button,select,input[type=search]{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.on{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}h2{font-size:18px;margin:0 0 4px}h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px}
+header{background:#10331f;color:#fff;display:flex;gap:18px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#stats{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.stat{background:#ffffff14;border:1px solid #ffffff26;border-radius:10px;padding:5px 12px}
+.stat b{display:block;font-size:17px}.stat span{font-size:11px;color:#c4d8ca}header .sub{color:#c4d8ca}header button{background:transparent;color:#fff;border-color:#ffffff55}
+main{flex:1;display:flex;min-height:0}
+aside{background:var(--panel);width:320px;overflow-y:auto;padding:0 14px 20px;border-right:1px solid var(--line);flex:none}
+#mapwrap{flex:1;position:relative;min-width:0}
+#map{position:absolute;inset:0;background:#dfe5dd}
+label{display:block;margin:8px 0 3px;color:var(--mute);font-size:12px}
+select,input[type=search],input[type=range]{width:100%}input[type=range]{accent-color:var(--acc)}
+.row{display:flex;gap:6px}.row>*{flex:1}
+.leg{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12.5px}
+.sw{width:18px;height:12px;border-radius:3px;flex:none}.leg em{margin-left:auto;color:var(--mute);font-style:normal}
+.note{font-size:12px;color:var(--mute);margin:6px 0}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;font-weight:600}
+#list button{display:flex;justify-content:space-between;gap:8px;width:100%;margin:3px 0;text-align:left}
+#list button.dim{opacity:.4}
+#banner{position:absolute;left:10px;right:60px;top:10px;z-index:3;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#banner div{color:#4a3500;background:#fff4d6f2;border:1px solid #a9801c;border-radius:8px;padding:7px 11px;font-size:12.5px;width:fit-content;max-width:100%}
+#tip{position:fixed;z-index:9;pointer-events:none;background:#fffffff5;border:1px solid var(--line);border-radius:10px;padding:8px 12px;box-shadow:0 8px 24px #0002;display:none;font-size:13px}
+.lbl{background:#ffffffe6;color:#16251b;border:1px solid #00000030;border-radius:6px;padding:2px 7px;font-size:11.5px;font-weight:600;pointer-events:none;white-space:nowrap}
+.panel{position:absolute;z-index:4;background:#fffffff7;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px #0003;overflow:auto}
+#detail{right:10px;top:10px;bottom:34px;width:320px;padding:14px}
+#compare{left:10px;right:10px;bottom:34px;max-height:65%;padding:12px 14px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.close{float:right;padding:2px 9px}
+.sub{color:var(--mute);font-size:11.5px}
+#finding{margin:14px 0 0;padding:10px 12px;border-left:3px solid var(--acc);background:#eef5ef;font-size:13px}
+#scatter{width:100%;height:auto}#scatter circle{cursor:pointer;stroke:#16251b;stroke-width:1}#scatter text{font-size:10px;fill:var(--mute)}
+.bar{display:grid;grid-template-columns:105px 1fr auto;gap:6px;align-items:center;font-size:11.5px;margin:2px 0}.bar i{display:block;height:9px;border-radius:3px}.bar.me{font-weight:700}
+dialog{max-width:620px;width:calc(100% - 32px);border:0;border-radius:14px;padding:20px 24px;color:var(--ink);box-shadow:0 20px 60px #0006}dialog::backdrop{background:#0008}dialog a{color:var(--acc)}
+[hidden]{display:none!important}
+@media (min-width:761px){#mapwrap:has(#detail:not([hidden])) #compare{right:340px}}
+@media (max-width:760px){body{height:auto;overflow:auto}main{flex-direction:column}#mapwrap{order:-1;height:70vh;flex:none}aside{width:auto;border:0}#detail{left:8px;width:auto;top:35%;right:8px}#stats{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#map.flat{overflow:hidden;touch-action:none;cursor:grab}#map.flat img{position:absolute;max-width:none;user-select:none;pointer-events:none}
+#map.flat svg{position:absolute;inset:0;width:100%;height:100%}#map.flat .tiles{position:absolute;inset:0}#map.flat path{cursor:pointer}#map.flat path:hover{stroke:#fff;stroke-width:4}
+#map.flat .lbl{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.zoom{position:absolute;left:10px;bottom:28px;z-index:2;display:flex;flex-direction:column;gap:4px}.zoom button{width:36px;height:36px;font-size:18px;padding:0}
+.credit{position:absolute;right:4px;bottom:3px;z-index:2;font-size:10px;background:#ffffffcc;color:#333;padding:1px 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Who gets the shade?</h1><div class="sub">Tree canopy and inequality in neighboring Nassau County, NY villages</div><button id="about" style="margin-top:6px;padding:3px 10px;font-size:12px">Sources &amp; methods</button></div>
+  <div id="stats"></div>
+</header>
+<main>
+<aside>
+  <p id="finding"></p>
+  <h3>Base map</h3>
+  <div class="row"><button id="bSat" class="on">Satellite</button><button id="bDark">Dark</button><button id="bStreet">Streets</button></div>
+  <h3>Data overlay</h3>
+  <label for="metric">Color by</label><select id="metric"></select>
+  <label for="opacity">Overlay opacity: <span id="opv">55%</span></label><input type="range" id="opacity" min="0" max="100" value="55">
+  <label for="height">3D height</label>
+  <div class="row"><button id="b3d">3D off</button><select id="height"></select></div>
+  <h3>Legend</h3><div id="legend"></div>
+  <h3>Canopy vs. income</h3><svg id="scatter" viewBox="0 0 290 200" role="img" aria-label="Scatter plot of tree canopy against median household income"></svg>
+  <h3>Find and filter</h3>
+  <input type="search" id="search" placeholder="Search a community, press Enter" list="names" aria-label="Search communities"><datalist id="names"></datalist>
+  <label for="fc">Minimum tree canopy: <span id="fcv"></span></label><input type="range" id="fc" min="0" max="60" step="1" value="0">
+  <label for="fi">Minimum median income: <span id="fiv"></span></label><input type="range" id="fi" min="0" max="250000" step="5000" value="0">
+  <h3>Communities</h3><div id="list"></div>
+  <details><summary>All metric legends</summary><div id="allLegends"></div></details>
+  <p class="note" id="matchReport"></p>
+</aside>
+<div id="mapwrap">
+  <div id="map"><svg viewBox="0 0 1080 752" width="100%" height="100%" role="img" aria-label="Static map of the eight communities colored by tree canopy"><path data-id="0" d="M636.6 469.2L636.2 462.0L634.8 455.0L632.5 448.2L629.3 441.7L625.4 435.7L620.6 430.3L615.3 425.6L609.3 421.6L602.9 418.4L596.2 416.1L589.2 414.7L582.0 414.2L574.9 414.7L567.9 416.1L561.1 418.4L554.7 421.6L548.8 425.6L543.4 430.3L538.7 435.7L534.8 441.7L531.6 448.2L529.3 455.0L527.9 462.0L527.4 469.2L527.9 476.4L529.3 483.4L531.6 490.2L534.8 496.7L538.7 502.7L543.4 508.1L548.8 512.8L554.7 516.8L561.1 520.0L567.9 522.3L574.9 523.7L582.0 524.2L589.2 523.7L596.2 522.3L602.9 520.0L609.3 516.8L615.3 512.8L620.6 508.1L625.4 502.7L629.3 496.7L632.5 490.2L634.8 483.4L636.2 476.4L636.6 469.2Z" fill="#c2361f" fill-rule="evenodd" fill-opacity="0.55" stroke="#c2361f" stroke-width="2.5"></path><path data-id="1" d="M606.3 397.5L605.7 388.9L604.0 380.5L601.3 372.3L597.5 364.6L592.7 357.4L587.1 351.0L580.7 345.3L573.6 340.5L565.9 336.7L557.8 333.9L549.4 332.2L540.9 331.7L532.4 332.2L524.0 333.9L515.9 336.7L508.2 340.5L501.1 345.3L494.7 351.0L489.0 357.4L484.3 364.6L480.5 372.3L477.8 380.5L476.1 388.9L475.5 397.5L476.1 406.1L477.8 414.5L480.5 422.7L484.3 430.4L489.0 437.6L494.7 444.0L501.1 449.7L508.2 454.5L515.9 458.3L524.0 461.1L532.4 462.7L540.9 463.3L549.4 462.7L557.8 461.1L565.9 458.3L573.6 454.5L580.7 449.7L587.1 444.0L592.7 437.6L597.5 430.4L601.3 422.7L604.0 414.5L605.7 406.1L606.3 397.5Z" fill="#5fae55" fill-rule="evenodd" fill-opacity="0.55" stroke="#5fae55" stroke-width="2.5"></path><path data-id="2" d="M731.8 650.8L731.2 642.8L729.7 634.9L727.1 627.3L723.6 620.1L719.2 613.5L713.9 607.5L708.0 602.2L701.4 597.7L694.2 594.2L686.7 591.6L678.9 590.0L670.9 589.5L663.0 590.0L655.2 591.6L647.7 594.2L640.5 597.7L633.9 602.2L627.9 607.5L622.7 613.5L618.3 620.1L614.7 627.3L612.2 634.9L610.6 642.8L610.1 650.8L610.6 658.8L612.2 666.6L614.7 674.2L618.3 681.4L622.7 688.0L627.9 694.1L633.9 699.3L640.5 703.8L647.7 707.3L655.2 709.9L663.0 711.5L670.9 712.0L678.9 711.5L686.7 709.9L694.2 707.3L701.4 703.8L708.0 699.3L713.9 694.1L719.2 688.0L723.6 681.4L727.1 674.2L729.7 666.6L731.2 658.8L731.8 650.8Z" fill="#c2361f" fill-rule="evenodd" fill-opacity="0.55" stroke="#c2361f" stroke-width="2.5"></path><path data-id="3" d="M574.2 622.3L573.8 615.5L572.5 608.8L570.3 602.4L567.3 596.3L563.6 590.7L559.1 585.6L554.1 581.1L548.4 577.3L542.4 574.3L536.0 572.1L529.4 570.8L522.7 570.4L516.0 570.8L509.4 572.1L503.0 574.3L496.9 577.3L491.3 581.1L486.3 585.6L481.8 590.7L478.1 596.3L475.1 602.4L472.9 608.8L471.6 615.5L471.2 622.3L471.6 629.0L472.9 635.7L475.1 642.1L478.1 648.2L481.8 653.8L486.3 658.9L491.3 663.4L496.9 667.2L503.0 670.2L509.4 672.4L516.0 673.7L522.7 674.1L529.4 673.7L536.0 672.4L542.4 670.2L548.4 667.2L554.1 663.4L559.1 658.9L563.6 653.8L567.3 648.2L570.3 642.1L572.5 635.7L573.8 629.0L574.2 622.3Z" fill="#f2a320" fill-rule="evenodd" fill-opacity="0.55" stroke="#f2a320" stroke-width="2.5"></path><path data-id="4" d="M390.6 410.7L390.3 406.3L389.5 402.0L388.1 397.8L386.1 393.8L383.7 390.1L380.8 386.8L377.5 383.9L373.8 381.4L369.9 379.5L365.7 378.1L361.4 377.2L357.0 376.9L352.6 377.2L348.3 378.1L344.2 379.5L340.2 381.4L336.6 383.9L333.3 386.8L330.4 390.1L327.9 393.8L326.0 397.8L324.6 402.0L323.7 406.3L323.4 410.7L323.7 415.1L324.6 419.5L326.0 423.7L327.9 427.6L330.4 431.3L333.3 434.6L336.6 437.6L340.2 440.0L344.2 442.0L348.3 443.4L352.6 444.3L357.0 444.5L361.4 444.3L365.7 443.4L369.9 442.0L373.8 440.0L377.5 437.6L380.8 434.6L383.7 431.3L386.1 427.6L388.1 423.7L389.5 419.5L390.3 415.1L390.6 410.7Z" fill="#f2a320" fill-rule="evenodd" fill-opacity="0.55" stroke="#f2a320" stroke-width="2.5"></path><path data-id="5" d="M409.3 614.3L408.9 607.4L407.5 600.6L405.3 594.1L402.3 587.9L398.5 582.2L394.0 577.0L388.9 572.5L383.2 568.6L377.0 565.6L370.6 563.4L363.9 562.0L357.0 561.6L350.2 562.0L343.5 563.4L337.0 565.6L330.9 568.6L325.2 572.5L320.0 577.0L315.5 582.2L311.7 587.9L308.7 594.1L306.5 600.6L305.2 607.4L304.7 614.3L305.2 621.1L306.5 627.9L308.7 634.4L311.7 640.6L315.5 646.3L320.0 651.5L325.2 656.0L330.9 659.9L337.0 662.9L343.5 665.1L350.2 666.5L357.0 666.9L363.9 666.5L370.6 665.1L377.0 662.9L383.2 659.9L388.9 656.0L394.0 651.5L398.5 646.3L402.3 640.6L405.3 634.4L407.5 627.9L408.9 621.1L409.3 614.3Z" fill="#c2361f" fill-rule="evenodd" fill-opacity="0.55" stroke="#c2361f" stroke-width="2.5"></path><path data-id="6" d="M722.6 194.8L721.9 183.9L719.8 173.1L716.3 162.7L711.5 152.9L705.4 143.7L698.2 135.5L690.0 128.2L680.9 122.2L671.2 117.3L660.9 113.8L650.2 111.6L639.3 110.9L628.4 111.6L617.7 113.8L607.4 117.3L597.6 122.2L588.6 128.2L580.4 135.5L573.2 143.7L567.1 152.9L562.3 162.7L558.8 173.1L556.7 183.9L555.9 194.8L556.7 205.8L558.8 216.5L562.3 226.9L567.1 236.8L573.2 245.9L580.4 254.1L588.6 261.4L597.6 267.5L607.4 272.3L617.7 275.8L628.4 278.0L639.3 278.7L650.2 278.0L660.9 275.8L671.2 272.3L680.9 267.5L690.0 261.4L698.2 254.1L705.4 245.9L711.5 236.8L716.3 226.9L719.8 216.5L721.9 205.8L722.6 194.8ZM775.3 97.3L774.8 89.8L773.3 82.4L770.9 75.3L767.7 68.6L763.5 62.4L758.6 56.8L753.0 51.8L746.8 47.7L740.2 44.4L733.1 42.0L725.8 40.5L718.4 40.0L711.0 40.5L703.7 42.0L696.7 44.4L690.0 47.7L683.8 51.8L678.2 56.8L673.3 62.4L669.2 68.6L665.9 75.3L663.5 82.4L662.0 89.8L661.6 97.3L662.0 104.7L663.5 112.1L665.9 119.2L669.2 125.9L673.3 132.1L678.2 137.7L683.8 142.7L690.0 146.8L696.7 150.1L703.7 152.5L711.0 154.0L718.4 154.5L725.8 154.0L733.1 152.5L740.2 150.1L746.8 146.8L753.0 142.7L758.6 137.7L763.5 132.1L767.7 125.9L770.9 119.2L773.3 112.1L774.8 104.7L775.3 97.3Z" fill="#10542b" fill-rule="evenodd" fill-opacity="0.55" stroke="#10542b" stroke-width="2.5"></path><path data-id="7" d="M708.1 297.2L707.7 291.4L706.6 285.8L704.7 280.3L702.2 275.1L699.0 270.3L695.2 265.9L690.9 262.1L686.1 258.9L680.9 256.3L675.5 254.4L669.8 253.3L664.1 252.9L658.3 253.3L652.7 254.4L647.2 256.3L642.1 258.9L637.3 262.1L633.0 265.9L629.2 270.3L626.0 275.1L623.4 280.3L621.6 285.8L620.5 291.4L620.1 297.2L620.5 303.0L621.6 308.7L623.4 314.2L626.0 319.4L629.2 324.2L633.0 328.6L637.3 332.4L642.1 335.6L647.2 338.2L652.7 340.0L658.3 341.1L664.1 341.5L669.8 341.1L675.5 340.0L680.9 338.2L686.1 335.6L690.9 332.4L695.2 328.6L699.0 324.2L702.2 319.4L704.7 314.2L706.6 308.7L707.7 303.0L708.1 297.2Z" fill="#f2a320" fill-rule="evenodd" fill-opacity="0.55" stroke="#f2a320" stroke-width="2.5"></path><text x="582" y="469.2" text-anchor="middle" font-size="12" font-weight="600">Hempstead</text><text x="540.9" y="397.5" text-anchor="middle" font-size="12" font-weight="600">Garden City</text><text x="670.9" y="650.8" text-anchor="middle" font-size="12" font-weight="600">Freeport</text><text x="522.7" y="622.3" text-anchor="middle" font-size="12" font-weight="600">Rockville Centre</text><text x="357" y="410.7" text-anchor="middle" font-size="12" font-weight="600">Floral Park</text><text x="357" y="614.3" text-anchor="middle" font-size="12" font-weight="600">Valley Stream</text><text x="665.6" y="159.4" text-anchor="middle" font-size="12" font-weight="600">Old Westbury &amp; Brookville</text><text x="664.1" y="297.2" text-anchor="middle" font-size="12" font-weight="600">Westbury</text><text x="12" y="20" font-size="12">Static view. Open in a web browser for the interactive map.</text></svg></div>
+  <div id="banner"></div>
+  <div id="detail" class="panel" hidden></div>
+  <div id="compare" class="panel" hidden></div>
+</div>
+</main>
+<div id="tip"></div>
+<dialog id="methods">
+  <h2>Sources and methods</h2>
+  <p><b>Community data:</b> canopy, income, heat risk, property value, population, density and poverty figures come from the project's community dataset. Population reference years vary.</p>
+  <p><b>Rockville Centre poverty rate (4.72%, 2024):</b> added from <a href="https://datausa.io/profile/geo/16000US3663264" target="_blank" rel="noopener">Data USA</a>, whose 2024 median income for the village matches the dataset.</p>
+  <p><b>Boundaries:</b> NYS Office of Information Technology Services civil boundaries, with U.S. Census TIGERweb as backup. Provided as is.</p>
+  <p><b>Canopy-to-income gap:</b> canopy percentile minus income percentile among these communities. Negative means less canopy than the income rank suggests.</p>
+  <p><b>Limits:</b> Old Westbury and Brookville are reported together. Income of $250,000+ and property value of $2,000,000+ are minimums. Density and poverty ranges are ranked by midpoint. Heat risk is read as higher = more risk. Eight communities are too few to show cause and effect.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script>
+'use strict';
+addEventListener('error',e=>{if(!e.message)return;const p=document.createElement('p');p.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:99;margin:0;padding:8px;background:#a8231f;color:#fff';p.textContent='Map error: '+e.message+' (line '+e.lineno+')';document.body.append(p)});
+const $=id=>document.getElementById(id);
+// Data transcribed from the sheet. lat/lon/sqmi are approximate and only drive the stand-in shapes.
+const D=[
+ {id:0,name:'Hempstead',match:['Hempstead'],pop:59819,income:90420,canopy:18.82,heat:6,property:459500,density:16030,poverty:14.40,parts:[[40.7062,-73.6187,3.7]],txt:{density:'About 16,030 /sq mi',pop:'59,819 (2025)'}},
+ {id:1,name:'Garden City',match:['Garden City'],pop:22941,income:244152,canopy:30.87,heat:2,property:1080000,density:4300,poverty:3.05,parts:[[40.7268,-73.6343,5.3]],txt:{density:'About 4,300 /sq mi',property:'$1.08M'}},
+ {id:2,name:'Freeport',match:['Freeport'],pop:44088,income:120625,canopy:19.40,heat:6,property:505900,density:9600,poverty:7.41,parts:[[40.6540,-73.5850,4.6]],txt:{density:'About 9,500–9,700 /sq mi'}},
+ {id:3,name:'Rockville Centre',match:['Rockville Centre'],pop:25765,income:151938,canopy:28.86,heat:4,property:818700,density:7500,poverty:4.72,parts:[[40.6622,-73.6412,3.3]],txt:{density:'About 7,500 /sq mi'}},
+ {id:4,name:'Floral Park',match:['Floral Park'],pop:16169,income:150084,canopy:29.39,heat:4,property:789600,density:11361.5,poverty:2.98,parts:[[40.7230,-73.7040,1.4]],txt:{density:'11,342–11,381 /sq mi'}},
+ {id:5,name:'Valley Stream',match:['Valley Stream'],pop:40315,income:133910,canopy:18.70,heat:7,property:616100,density:11563.5,poverty:5.51,parts:[[40.6645,-73.7040,3.4]],txt:{density:'11,535–11,592 /sq mi'}},
+ {id:6,name:'Old Westbury & Brookville',match:['Old Westbury','Brookville'],pop:7241,income:250000,canopy:56.90,heat:1,property:2000000,density:622.5,poverty:3.88,parts:[[40.7850,-73.5970,8.6],[40.8130,-73.5670,4.0]],txt:{density:'500–745 /sq mi',poverty:'3.23%–4.53%',income:'$250,000+',property:'$2,000,000+'}},
+ {id:7,name:'Westbury',match:['Westbury'],pop:15808,income:145185,canopy:29.62,heat:3,property:626500,density:6745,poverty:3.29,parts:[[40.7556,-73.5876,2.4]],txt:{density:'6,745 /sq mi'}}
+];
+const usd=v=>'$'+Math.round(v).toLocaleString('en-US'),num=v=>Math.round(v).toLocaleString('en-US'),pct=v=>v.toFixed(2)+'%';
+const SEQ=['#fde9b0','#f7b955','#e2702d','#a8231f'];
+const M={
+ canopy:{label:'Tree canopy %',fmt:pct,br:[20,30,40],col:['#c2361f','#f2a320','#5fae55','#10542b'],names:['Under 20%','20–30%','30–40%','40% and up']},
+ gap:{label:'Canopy-to-income gap',fmt:v=>(v>0?'+':'')+Math.round(v)+' pts',br:[-20,-5,5,20],col:['#b2401f','#eda15a','#e8e6da','#8cc084','#1c6b3a'],names:['Canopy far behind income','Canopy behind income','Roughly in line','Canopy ahead of income','Canopy far ahead of income']},
+ income:{label:'Median household income',fmt:usd,br:[125000,150000,200000],col:['#d9d2f0','#a99ad9','#7460bb','#44308a'],names:['Under $125k','$125k–150k','$150k–200k','$200k and up']},
+ heat:{label:'Heat risk',fmt:v=>String(v),br:[3,5,7],col:SEQ,names:['1–2 (lowest)','3–4','5–6','7 (highest)']},
+ pop:{label:'Population',fmt:num,br:[15000,25000,45000],col:['#cfe8f3','#86bfdc','#3f8cbb','#125584'],names:['Under 15k','15k–25k','25k–45k','45k and up']},
+ property:{label:'Property value',fmt:usd,br:[600000,800000,1000000],col:['#f6dbe8','#e094bb','#bb4e8a','#7a1d57'],names:['Under $600k','$600k–800k','$800k–1M','$1M and up']},
+ density:{label:'Population density',fmt:v=>num(v)+' /sq mi',br:[5000,8000,11000],col:['#d5efe9','#86cbbd','#359c8c','#0b5e55'],names:['Under 5,000','5,000–8,000','8,000–11,000','11,000 and up']},
+ poverty:{label:'Poverty rate',fmt:pct,br:[3.5,6,10],col:SEQ,names:['Under 3.5%','3.5–6%','6–10%','10% and up']}
+};
+// Gap = canopy percentile minus income percentile (0 = lowest of the eight, 100 = highest).
+const pctl=(k,v)=>100*D.filter(d=>d[k]<v).length/(D.length-1);
+D.forEach(d=>d.gap=pctl('canopy',d.canopy)-pctl('income',d.income));
+const show=(d,k)=>d[k]==null?'No data':(d.txt[k]||M[k].fmt(d[k]));
+const bin=(k,v)=>M[k].br.filter(b=>v>=b).length;
+const color=(k,v)=>v==null?'#777777':M[k].col[bin(k,v)];
+const have=(k,set)=>set.filter(d=>d[k]!=null);
+const avg=(k,set=D)=>{const s=have(k,set);return s.length?s.reduce((a,d)=>a+d[k],0)/s.length:null};
+const rank=(d,k)=>1+D.filter(o=>o[k]!=null&&o[k]>d[k]).length;
+
+let metric='canopy',hkey='canopy',is3d=false,base='sat',opacity=.55,selected=null,pins=[],hover=null;
+let geo=null,map=null,ready=false,markers=[],source='approx';
+const visible=d=>d.canopy>=+$('fc').value&&d.income>=+$('fi').value;
+
+function circle(lat,lon,sqmi){
+  const r=Math.sqrt(sqmi*2.59/Math.PI),pts=[];
+  for(let i=0;i<=48;i++){const a=Math.PI/24*(i%48);pts.push([lon+r*Math.cos(a)/(111.32*Math.cos(lat*Math.PI/180)),lat+r*Math.sin(a)/110.57])}
+  return [pts];
+}
+const approxGeom=d=>({type:'MultiPolygon',coordinates:d.parts.map(p=>circle(...p))});
+const polys=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+function bounds(gs){
+  let a=180,b=90,c=-180,e=-90;
+  gs.forEach(g=>polys(g).forEach(p=>p[0].forEach(([x,y])=>{a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);e=Math.max(e,y)})));
+  return [[a,b],[c,e]];
+}
+geo=D.map(d=>({geom:approxGeom(d),matched:[]}));
+
+function collection(){
+  const vals=have(hkey,D).map(d=>d[hkey]),lo=Math.min(...vals),hi=Math.max(...vals);
+  return {type:'FeatureCollection',features:D.map((d,i)=>({type:'Feature',id:d.id,geometry:geo[i].geom,properties:{
+    id:d.id,color:color(metric,d[metric]),show:visible(d)?1:0,
+    h:d[hkey]==null?0:150+2350*(d[hkey]-lo)/(hi-lo||1)}}))};
+}
+function styleMap(){
+  if(flat)return flat.draw();
+  if(!ready)return;
+  map.getSource('c').setData(collection());
+  const vis=['==',['get','show'],1];
+  map.setPaintProperty('fill','fill-opacity',is3d?0:['case',vis,['case',['boolean',['feature-state','hover'],false],Math.min(1,opacity+.2),opacity],opacity*.12]);
+  map.setPaintProperty('ext','fill-extrusion-opacity',is3d?opacity:0);
+  map.setLayoutProperty('ext','visibility',is3d?'visible':'none');
+  markers.forEach((m,i)=>m.getElement().style.opacity=visible(D[i])?1:.3);
+}
+
+function legendHTML(k){
+  const m=M[k];
+  let h=m.names.map((n,i)=>`<div class="leg"><span class="sw" style="background:${m.col[i]}"></span>${n}<em>${have(k,D).filter(d=>bin(k,d[k])===i).length}</em></div>`).join('');
+  const miss=D.filter(d=>d[k]==null).length;
+  if(miss)h+=`<div class="leg"><span class="sw" style="background:#777"></span>No data<em>${miss}</em></div>`;
+  if(k==='gap')h+='<p class="note">Canopy percentile minus income percentile among these eight. Negative means less tree cover than the community\'s income rank would suggest.</p>';
+  else{const v=have(k,D).map(d=>d[k]);h+=`<p class="note">Range ${m.fmt(Math.min(...v))} to ${m.fmt(Math.max(...v))}. Numbers at right count communities.</p>`}
+  return h;
+}
+function renderStats(){
+  const s=D.filter(visible),c=s.map(d=>d.canopy);
+  const lo=s.find(d=>d.canopy===Math.min(...c)),hi=s.find(d=>d.canopy===Math.max(...c));
+  const tile=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  $('stats').innerHTML=tile(s.length+' of '+D.length,'communities shown')+(s.length?
+    tile(pct(avg('canopy',s)),'average canopy')+tile(pct(lo.canopy),'lowest: '+lo.name)+tile(pct(hi.canopy),'highest: '+hi.name)+
+    tile(num(s.reduce((a,d)=>a+d.pop,0)),'residents')+tile(usd(avg('income',s)),'mean of median incomes'):'');
+}
+function renderList(){
+  $('list').innerHTML=[...D].sort((a,b)=>(b[metric]??-1e9)-(a[metric]??-1e9)).map(d=>
+    `<button data-id="${d.id}" class="${visible(d)?'':'dim'}"><span><span class="sw" style="display:inline-block;background:${color(metric,d[metric])}"></span> ${d.name}</span><span class="sub">${show(d,metric)}</span></button>`).join('');
+}
+function renderDetail(){
+  const el=$('detail');
+  if(selected==null){el.hidden=true;return}
+  const d=D[selected],keys=['canopy','income','heat','poverty','property','pop','density','gap'];
+  el.hidden=false;
+  el.innerHTML=`<button class="close" data-close aria-label="Close details">✕</button><h2>${d.name}</h2>
+  <button data-pin="${d.id}" class="${pins.includes(d.id)?'on':''}">${pins.includes(d.id)?'Pinned ✓':'Compare'}</button>
+  <table><tr><th>Metric</th><th>Value</th><th>Rank and average</th></tr>${keys.map(k=>`<tr><td>${M[k].label}</td><td><b>${show(d,k)}</b></td><td class="sub">${d[k]==null?'Not ranked':`#${rank(d,k)} of ${have(k,D).length}`+(k==='gap'?'':`<br>avg ${M[k].fmt(k==='heat'?+avg(k).toFixed(1):avg(k))}`)}</td></tr>`).join('')}</table>
+  <p class="note">Rank 1 is the highest value. Averages are simple means of the eight communities.</p>`+neighborsHTML(d);
+}
+function renderCompare(){
+  const el=$('compare');
+  el.hidden=!pins.length;
+  if(!pins.length)return;
+  const [a,b]=pins.map(i=>D[i]);
+  const diff=k=>{if(!b||a[k]==null||b[k]==null)return '';const x=a[k]-b[k];
+    return (x>0?'+':x<0?'−':'')+(k==='canopy'||k==='poverty'?Math.abs(x).toFixed(2)+' pts':k==='income'||k==='property'?usd(Math.abs(x)):k==='gap'?Math.round(Math.abs(x))+' pts':+Math.abs(x).toFixed(1)>1000?num(Math.abs(x)):String(+Math.abs(x).toFixed(1)))};
+  el.innerHTML=`<button class="close" data-clear aria-label="Clear comparison">✕</button><b>Comparison</b>${b?'':' <span class="sub">Pick a second community and press Compare.</span>'}
+  <table><tr><th>Metric</th><th>${a.name}</th><th>${b?b.name:'—'}</th><th>Difference</th></tr>${['canopy','income','heat','poverty','property','pop','density','gap'].map(k=>`<tr><td>${M[k].label}</td><td>${show(a,k)}</td><td>${b?show(b,k):'—'}</td><td class="sub">${diff(k)}</td></tr>`).join('')}</table>
+  <p class="note">Difference is the first minus the second. Where a value is a floor or a range, the difference is approximate.</p>`;
+}
+const km=(a,b)=>{const [y,x]=a.parts[0],[v,u]=b.parts[0];return Math.hypot((y-v)*111,(x-u)*84.4)};
+function neighborsHTML(d){
+  const near=D.filter(o=>o!==d).sort((a,b)=>km(d,a)-km(d,b)).slice(0,3);
+  const set=[d,...near],max=Math.max(...set.map(o=>o[metric==='gap'?'canopy':metric]||0)),k=metric==='gap'?'canopy':metric;
+  return `<h3>Next to its closest neighbors: ${M[k].label}</h3>`+set.map(o=>`<div class="bar ${o===d?'me':''}"><span>${o.name}</span><span><i style="width:${100*(o[k]||0)/max}%;background:${color(k,o[k])}"></i></span><span>${show(o,k)}</span></div>`).join('');
+}
+function renderScatter(){
+  const x=v=>34+(v-75000)/190000*245,y=v=>170-v/60*155;
+  let h='';
+  [0,20,40,60].forEach(v=>h+=`<line x1="34" x2="282" y1="${y(v)}" y2="${y(v)}" stroke="#dde3dc"/><text x="4" y="${y(v)+3}">${v}%</text>`);
+  [100,150,200,250].forEach(v=>h+=`<text x="${x(v*1000)}" y="184" text-anchor="middle">$${v}k${v===250?'+':''}</text>`);
+  h+='<text x="158" y="198" text-anchor="middle">Median household income</text>';
+  h+=D.map(d=>`<circle data-id="${d.id}" cx="${x(d.income)}" cy="${y(d.canopy)}" r="${selected===d.id?9:6}" fill="${color(metric,d[metric])}" opacity="${visible(d)?1:.25}"><title>${d.name}: ${pct(d.canopy)} canopy, ${show(d,'income')}</title></circle>`).join('');
+  $('scatter').innerHTML=h;
+}
+function renderAll(){
+  renderScatter();
+  $('legend').innerHTML=`<b>${M[metric].label}</b>`+legendHTML(metric);
+  renderStats();renderList();renderDetail();renderCompare();styleMap();
+}
+function select(id,fly){
+  selected=id;$('compare').scrollTop=0;renderDetail();renderScatter();history.replaceState(null,'','#'+slug(D[id]));
+  if(flat){fly?flat.fit(bounds([geo[id].geom])):flat.draw()}
+  if(fly&&map)map.fitBounds(bounds([geo[id].geom]),{padding:90,maxZoom:14,pitch:is3d?50:0});
+}
+function banner(key,text){
+  let el=$('b-'+key);
+  if(!text){el&&el.remove();return}
+  if(!el){el=document.createElement('div');el.id='b-'+key;$('banner').append(el)}
+  el.textContent=text;
+}
+function report(){
+  const n=geo.filter((g,i)=>g.matched.length===D[i].match.length).length;
+  $('matchReport').textContent={approx:'Boundaries: stand-in circles.',state:'Boundaries: New York State GIS.',census:'Boundaries: U.S. Census TIGERweb.'}[source]+` ${n} of ${D.length} communities matched.`;
+  banner('geo',n===D.length?'':n?`${n} of ${D.length} communities have full boundaries; the rest are incomplete or stand-ins.`:'Circles mark each village, sized to approximate land area. They are not real boundaries.');
+}
+const norm=s=>String(s||'').toLowerCase().replace(/&/g,'and').replace(/\b(village|city of|of)\b/g,'').replace(/[^a-z]/g,'');
+function applyFeatures(features,from){
+  let hits=0;
+  const next=D.map((d,i)=>{
+    const found=[],coords=[];
+    const take=name=>{
+      const f=features.find(f=>{const p=f.properties||{};return f.geometry&&polys(f.geometry).length&&[p.BASENAME,p.NAME,p.name,p.neighborhood_name].some(v=>v&&norm(v)===norm(name))});
+      if(f){found.push(name);coords.push(...polys(f.geometry))}
+    };
+    take(d.name);
+    if(!found.length)d.match.forEach(take); else found.splice(0,1,...d.match);
+    if(!found.length)return geo[i];
+    hits++;
+    // keep a stand-in for any missing half of a combined row
+    if(found.length<d.match.length)d.match.forEach((n,j)=>{if(!found.includes(n))coords.push(circle(...d.parts[j]))});
+    return {geom:{type:'MultiPolygon',coordinates:coords},matched:found};
+  });
+  if(!hits)return false;
+  geo=next;source=from;
+  markers.forEach((m,i)=>{const b=bounds([geo[i].geom]);m.setLngLat([(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2])});
+  report();styleMap();
+  if(flat)flat.fit(bounds(geo.map(g=>g.geom)));
+  if(map)map.fitBounds(bounds(geo.map(g=>g.geom)),{padding:40});
+  return true;
+}
+const inList=()=>D.flatMap(d=>d.match).map(n=>`'${n}'`).join(',');
+const getJSON=async url=>(await fetch(url,{signal:AbortSignal.timeout(12000)})).json();
+async function fromState(){
+  const q=new URLSearchParams({where:`NAME IN (${inList()})`,outFields:'NAME,COUNTY',outSR:'4326',geometryPrecision:'6',f:'geojson'});
+  return (await getJSON('https://gisservices.its.ny.gov/arcgis/rest/services/NYS_Civil_Boundaries/MapServer/7/query?'+q)).features;
+}
+async function fromCensus(){
+  const root='https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer';
+  const layer=(await getJSON(root+'?f=json')).layers.find(l=>/^incorporated places$/i.test(l.name));
+  const q=new URLSearchParams({where:`STATE='36' AND BASENAME IN (${inList()})`,outFields:'NAME,BASENAME',outSR:'4326',geometryPrecision:'6',f:'geojson'});
+  return (await getJSON(`${root}/${layer.id}/query?${q}`)).features;
+}
+async function loadBoundaries(){
+  for(const [from,get] of [['state',fromState],['census',fromCensus]]){
+    try{ if(applyFeatures(await get(),from)&&geo.every((g,i)=>g.matched.length===D[i].match.length))return }catch(e){}
+  }
+  report();
+}
+let flat=null;
+// Backup map drawn with images and SVG, for browsers without WebGL or when the map library fails.
+function startFlat(){
+  const el=$('map');el.className='flat';el.innerHTML='';
+  const tiles=document.createElement('div');tiles.className='tiles';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),labels=document.createElement('div'),zoom=document.createElement('div'),credit=document.createElement('div');
+  zoom.className='zoom';zoom.innerHTML='<button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Rotate left">⟲</button><button aria-label="Rotate right">⟳</button>';credit.className='credit';
+  el.append(tiles,svg,labels,zoom,credit);
+  const mx=lon=>(lon+180)/360*256,my=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*128;
+  let cx=0,cy=0,z=11,turn=-.3;
+  // Orthographic camera: rotate the ground, squash it to tilt, lift heights straight up.
+  const tilt=()=>is3d?.93:0,bear=()=>is3d?turn:0;
+  const ground=(dx,dy)=>{const c=Math.cos(bear()),n=Math.sin(bear());return [dx*c-dy*n,(dx*n+dy*c)*Math.cos(tilt())]};
+  const unground=(sx,sy)=>{const c=Math.cos(bear()),n=Math.sin(bear()),y=sy/Math.cos(tilt());return [sx*c+y*n,y*c-sx*n]};const cache=new Map();
+  const layers={sat:['World_Imagery'],dark:['Canvas/World_Dark_Gray_Base','Canvas/World_Dark_Gray_Reference'],street:['World_Street_Map']};
+  function draw(){
+    const w=el.clientWidth,h=el.clientHeight,k=2**z,tz=Math.max(0,Math.min(16,Math.round(z))),size=256*2**(z-tz),n=2**tz;
+    const left=cx*k-w/2,top=cy*k-h/2,used=new Set(),reach=Math.hypot(w,h/Math.cos(tilt()))/2;
+    const x0=cx*k-(is3d?reach:w/2),x1=cx*k+(is3d?reach:w/2),y0=cy*k-(is3d?reach:h/2),y1=cy*k+(is3d?reach:h/2);
+    tiles.style.transform=is3d?`scaleY(${Math.cos(tilt())}) rotate(${turn}rad)`:'';
+    layers[base].forEach((service,layer)=>{
+      for(let x=Math.floor(x0/size);x*size<x1;x++)for(let y=Math.floor(y0/size);y*size<y1;y++){
+        if(y<0||y>=n)continue;
+        const key=[service,tz,x,y].join('/');let img=cache.get(key);
+        if(!img){img=new Image();img.alt='';img.style.zIndex=layer;img.onerror=()=>{img.style.display='none';banner('tiles','Map imagery cannot load in this preview or while offline.')};
+          img.src=`https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/${tz}/${y}/${((x%n)+n)%n}`;cache.set(key,img)}
+        Object.assign(img.style,{left:x*size-left+'px',top:y*size-top+'px',width:size+.5+'px',height:size+.5+'px'});
+        used.add(img);if(img.parentNode!==tiles)tiles.append(img);
+      }
+    });
+    [...tiles.children].forEach(i=>{if(!used.has(i))i.remove()});
+    const at=(lon,lat,up=0)=>{const [x,y]=ground((mx(lon)-cx)*k,(my(lat)-cy)*k);return [w/2+x,h/2+y-up*Math.sin(tilt())]};
+    const vals=have(hkey,D).map(d=>d[hkey]),lo=Math.min(...vals),hi=Math.max(...vals);
+    const tall=d=>!is3d||!visible(d)||d[hkey]==null?0:(12+95*(d[hkey]-lo)/(hi-lo||1))*2**(z-11);
+    const line=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')+'Z';
+    const mid=d=>{const b=bounds([geo[d.id].geom]);return [(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]};
+    let out='',names='';
+    // draw from the back of the scene to the front
+    [...D].sort((p,q)=>at(...mid(p))[1]-at(...mid(q))[1]).forEach(d=>{
+      const c=color(metric,d[metric]),up=tall(d),fill=visible(d)?opacity:opacity*.12,rings=polys(geo[d.id].geom);
+      if(up){
+        const walls=[];
+        rings.forEach(poly=>poly.forEach(r=>{for(let i=1;i<r.length;i++){const p=at(...r[i-1]),q=at(...r[i]);
+          walls.push({y:(p[1]+q[1])/2,d:line([p,q,at(...r[i],up),at(...r[i-1],up)])})}}));
+        walls.sort((p,q)=>p.y-q.y).forEach(v=>out+=`<path data-id="${d.id}" d="${v.d}" fill="${c}" fill-opacity="${fill}" stroke="none"/><path data-id="${d.id}" d="${v.d}" fill="#000" fill-opacity="${fill*.35}" stroke="none"/>`);
+      }
+      out+=`<path class="roof" data-id="${d.id}" d="${rings.map(p=>p.map(r=>line(r.map(v=>at(...v,up)))).join('')).join('')}" fill="${c}" fill-rule="evenodd" fill-opacity="${fill}" stroke="${selected===d.id||up?'#fff':c}" stroke-width="${selected===d.id?5:up?1.2:2.5}"/>`;
+      const [x,y]=at(...mid(d),up);
+      names+=`<div class="lbl" style="left:${x}px;top:${y}px;opacity:${visible(d)?1:.3}">${d.name}</div>`;
+    });
+    svg.innerHTML=out;labels.innerHTML=names;
+    credit.textContent=base==='sat'?'Imagery © Esri, Maxar, Earthstar Geographics':'© Esri';
+  }
+  function fit([[a,b],[c,d]]){
+    const w=el.clientWidth,h=el.clientHeight,dx=mx(c)-mx(a),dy=my(b)-my(d);
+    z=Math.max(8,Math.min(14,Math.log2(Math.min(Math.max(120,w-80)/dx,Math.max(120,h-80)/dy))));cx=(mx(a)+mx(c))/2;cy=(my(b)+my(d))/2;
+    if(is3d){const [ox,oy]=unground(0,45);cx-=ox/2**z;cy-=oy/2**z}
+    draw();
+  }
+  function zoomBy(dz,px=el.clientWidth/2,py=el.clientHeight/2){
+    const next=Math.max(8,Math.min(17,z+dz)),[ox,oy]=unground(px-el.clientWidth/2,py-el.clientHeight/2);
+    cx+=ox/2**z-ox/2**next;cy+=oy/2**z-oy/2**next;z=next;draw();
+  }
+  zoom.children[0].onclick=()=>zoomBy(.6);zoom.children[1].onclick=()=>zoomBy(-.6);
+  zoom.children[2].onclick=()=>{turn-=.35;draw()};zoom.children[3].onclick=()=>{turn+=.35;draw()};
+  const pts=new Map();let moved=0;
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom'))return;if(!pts.size)moved=0;pts.set(e.pointerId,[e.clientX,e.clientY])});
+  addEventListener('pointerup',e=>pts.delete(e.pointerId));addEventListener('pointercancel',e=>pts.delete(e.pointerId));
+  el.addEventListener('pointermove',e=>{
+    const t=$('tip'),old=pts.get(e.pointerId);
+    if(old){
+      const other=[...pts].find(([id])=>id!==e.pointerId);
+      pts.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(e.clientX-old[0])+Math.abs(e.clientY-old[1]);t.style.display='none';
+      if(other){const r=el.getBoundingClientRect(),o=other[1],was=Math.hypot(old[0]-o[0],old[1]-o[1]),now=Math.hypot(e.clientX-o[0],e.clientY-o[1]);
+        if(was&&now)zoomBy(Math.log2(now/was),(e.clientX+o[0])/2-r.left,(e.clientY+o[1])/2-r.top)}
+      else{const [dx,dy]=unground(e.clientX-old[0],e.clientY-old[1]);cx-=dx/2**z;cy-=dy/2**z;draw()}
+      return;
+    }
+    const id=e.target.getAttribute('data-id');
+    if(id==null){t.style.display='none';return}
+    const d=D[+id];
+    t.innerHTML=`<b>${d.name}</b><br>Canopy ${pct(d.canopy)}<br>Income ${show(d,'income')}`+(metric!=='canopy'&&metric!=='income'?`<br>${M[metric].label}: ${show(d,metric)}`:'');
+    t.style.display='block';t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-8)+'px';t.style.top=Math.min(e.clientY+14,innerHeight-t.offsetHeight-8)+'px';
+  });
+  el.addEventListener('pointerleave',()=>$('tip').style.display='none');
+  // a drag must not count as a click on a village
+  el.addEventListener('click',e=>{if(moved>6)e.stopPropagation()},true);
+  el.addEventListener('wheel',e=>{e.preventDefault();const r=el.getBoundingClientRect();zoomBy(-Math.max(-.5,Math.min(.5,e.deltaY/250)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  let sized=el.clientWidth>0&&el.clientHeight>0;
+  new ResizeObserver(()=>{if(!sized&&el.clientWidth&&el.clientHeight){sized=true;fit(bounds(geo.map(g=>g.geom)))}else draw()}).observe(el);
+  flat={draw:()=>{zoom.children[2].hidden=zoom.children[3].hidden=!is3d;draw()},fit};fit(bounds(geo.map(g=>g.geom)));
+}
+function setupMap(){
+  if(!window.maplibregl){startFlat();return}
+  $('map').innerHTML='';
+  const esri=(s,a)=>({type:'raster',tiles:[`https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`],tileSize:256,maxzoom:a});
+  try{
+    map=new maplibregl.Map({container:'map',attributionControl:false,maxPitch:70,bounds:bounds(geo.map(g=>g.geom)),fitBoundsOptions:{padding:40},style:{version:8,
+      sources:{sat:{...esri('World_Imagery',19),attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},dark:{...esri('Canvas/World_Dark_Gray_Base',16),attribution:'© Esri'},darkref:esri('Canvas/World_Dark_Gray_Reference',16),street:{...esri('World_Street_Map',19),attribution:'© Esri'}},
+      layers:[{id:'bg',type:'background',paint:{'background-color':'#1b241e'}},{id:'sat',type:'raster',source:'sat'},
+        {id:'dark',type:'raster',source:'dark',layout:{visibility:'none'}},{id:'darkref',type:'raster',source:'darkref',layout:{visibility:'none'}},
+        {id:'street',type:'raster',source:'street',layout:{visibility:'none'},paint:{'raster-saturation':-.6}}]}});
+  }catch(e){map=null;startFlat();return}
+  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-left');
+  map.addControl(new maplibregl.AttributionControl({compact:true}));
+  map.on('error',e=>{if(e.sourceId&&e.sourceId!=='c')banner('tiles','Map imagery cannot load in this preview or while offline.')});
+  markers=D.map((d,i)=>{const el=document.createElement('div');el.className='lbl';el.textContent=d.name;const b=bounds([geo[i].geom]);
+    return new maplibregl.Marker({element:el}).setLngLat([(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]).addTo(map)});
+  map.on('load',()=>{
+    map.addSource('c',{type:'geojson',data:collection()});
+    map.addLayer({id:'fill',type:'fill',source:'c',paint:{'fill-color':['get','color']}});
+    map.addLayer({id:'ext',type:'fill-extrusion',source:'c',filter:['==',['get','show'],1],paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h']}});
+    map.addLayer({id:'line',type:'line',source:'c',paint:{'line-color':['case',['boolean',['feature-state','hover'],false],'#ffffff',['get','color']],'line-width':['case',['boolean',['feature-state','hover'],false],4,2]}});
+    ready=true;styleMap();
+    const off=()=>{if(hover!=null)map.setFeatureState({source:'c',id:hover},{hover:false});hover=null;$('tip').style.display='none';map.getCanvas().style.cursor=''};
+    map.on('mousemove',e=>{
+      const f=map.queryRenderedFeatures(e.point,{layers:[is3d?'ext':'fill']})[0];
+      if(!f){off();return}
+      const id=f.properties.id,d=D[id];
+      if(hover!==id){off();hover=id;map.setFeatureState({source:'c',id},{hover:true})}
+      map.getCanvas().style.cursor='pointer';
+      const t=$('tip');
+      t.innerHTML=`<b>${d.name}</b><br>Canopy ${pct(d.canopy)}<br>Income ${show(d,'income')}`+(metric!=='canopy'&&metric!=='income'?`<br>${M[metric].label}: ${show(d,metric)}`:'');
+      t.style.display='block';
+      t.style.left=Math.min(e.originalEvent.clientX+14,innerWidth-t.offsetWidth-8)+'px';
+      t.style.top=Math.min(e.originalEvent.clientY+14,innerHeight-t.offsetHeight-8)+'px';
+    });
+    map.on('mouseout',off);
+    map.on('click',e=>{const f=map.queryRenderedFeatures(e.point,{layers:[is3d?'ext':'fill']})[0];if(f)select(f.properties.id)});
+  });
+}
+
+{const c=k=>[...D].sort((a,b)=>a[k]-b[k]),low=c('canopy'),top=low[low.length-1],bot=low[0];
+$('finding').innerHTML=`<b>${top.name}</b> has ${(top.canopy/bot.canopy).toFixed(1)} times the tree canopy share of <b>${bot.name}</b> (${pct(top.canopy)} vs. ${pct(bot.canopy)}). Click any community to compare it with its neighbors.`}
+const options=Object.entries(M).map(([k,m])=>`<option value="${k}">${m.label}</option>`).join('');
+$('metric').innerHTML=options;
+$('height').innerHTML=options.replace(/<option value="gap">[^<]*<\/option>/,'');
+$('names').innerHTML=D.map(d=>`<option value="${d.name}">`).join('');
+$('allLegends').innerHTML=Object.keys(M).map(k=>`<h3>${M[k].label}</h3>${legendHTML(k)}`).join('');
+$('metric').onchange=e=>{metric=e.target.value;renderAll()};
+$('height').onchange=e=>{hkey=e.target.value;styleMap()};
+$('opacity').oninput=e=>{opacity=e.target.value/100;$('opv').textContent=e.target.value+'%';styleMap()};
+$('b3d').onclick=e=>{is3d=!is3d;e.target.textContent=is3d?'3D on':'3D off';e.target.classList.toggle('on',is3d);styleMap();map&&map.easeTo({pitch:is3d?52:0,bearing:is3d?-15:0})};
+[['bSat','sat'],['bDark','dark'],['bStreet','street']].forEach(([btn,key])=>$(btn).onclick=()=>{
+  base=key;['bSat','bDark','bStreet'].forEach(b=>$(b).classList.toggle('on',b===btn));
+  if(flat)flat.draw();
+  if(!ready)return;
+  [['sat','sat'],['dark','dark'],['darkref','dark'],['street','street']].forEach(([l,k])=>map.setLayoutProperty(l,'visibility',k===base?'visible':'none'));
+});
+const filters=()=>{$('fcv').textContent=$('fc').value+'%';$('fiv').textContent=usd($('fi').value);renderAll()};
+$('fc').oninput=$('fi').oninput=filters;
+function runSearch(){
+  const q=norm($('search').value);if(!q)return;
+  const d=D.find(d=>norm(d.name)===q)||D.find(d=>norm(d.name).startsWith(q))||D.find(d=>norm(d.name).includes(q));
+  if(d)select(d.id,true);
+  banner('search',d?'':'No community matches that search.');
+}
+$('search').onchange=runSearch;
+$('search').onkeydown=e=>{if(e.key==='Enter')runSearch()};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-id],[data-pin],[data-close],[data-clear]');if(!t)return;
+  if(t.dataset.id!=null)select(+t.dataset.id,true);
+  else if(t.dataset.pin!=null){const id=+t.dataset.pin;pins=pins.includes(id)?pins.filter(p=>p!==id):[...pins,id].slice(-2);if(pins.length===2)selected=null;renderDetail();renderCompare()}
+  else if('close' in t.dataset){selected=null;renderDetail()}
+  else{pins=[];renderCompare();renderDetail()}
+});
+$('about').onclick=()=>$('methods').showModal();
+const slug=d=>d.name.toLowerCase().replace(/[^a-z]+/g,'-');
+function fromHash(){const d=D.find(d=>slug(d)===location.hash.slice(1));if(d)select(d.id,true)}
+addEventListener('hashchange',fromHash);
+filters();setupMap();$('b3d').click();if(flat)flat.fit(bounds(geo.map(g=>g.geom)));report();loadBoundaries().then(fromHash);
+</script>
+</body>
+</html>
